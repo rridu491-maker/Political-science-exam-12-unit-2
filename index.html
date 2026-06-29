@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>রাষ্ট্রবিজ্ঞান পরীক্ষা</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #eef2f3; margin: 0; padding: 20px; -webkit-overflow-scrolling: touch; }
+        .container { max-width: 500px; margin: auto; background: #fff; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #34495e; }
+        input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+        .btn { padding: 12px; background: #3498db; color: white; border: none; cursor: pointer; width: 100%; font-size: 16px; border-radius: 8px; margin-top: 10px; transition: 0.3s; }
+        .btn:hover { background: #2980b9; }
+        .q-block { margin-bottom: 25px; padding: 15px; border-left: 4px solid #3498db; background: #f9f9f9; border-radius: 4px; }
+        .result-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 15px; text-align: center; }
+        .pass { color: #2ecc71; font-weight: bold; }
+        .fail { color: #e74c3c; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="examArea">
+    <div id="startScreen">
+        <h2>রাষ্ট্রবিজ্ঞান পরীক্ষা</h2>
+        <input type="text" id="sName" placeholder="আপনার নাম">
+        <input type="text" id="sClass" placeholder="আপনার ক্লাস">
+        <input type="text" id="sSchool" placeholder="স্কুলের নাম">
+        <button class="btn" onclick="startQuiz()">পরীক্ষা শুরু করুন</button>
+    </div>
+
+    <div id="quizForm" style="display:none;">
+        <div id="questionsContainer"></div>
+        <button class="btn" onclick="submitQuiz()">পরীক্ষা জমা দিন</button>
+    </div>
+
+    <div id="resultArea" style="display:none;">
+        <div id="pdfContent" class="result-card">
+            <h2>ফলাফল পত্র</h2>
+            <p>নাম: <span id="resName"></span></p>
+            <p>স্কুল: <span id="resSchool"></span></p>
+            <h3>স্কোর: <span id="resScore"></span> / 45</h3>
+            <h2 id="resPercent"></h2>
+            <p id="msg"></p>
+        </div>
+        <button class="btn" style="background:#e67e22;" onclick="downloadPDF()">পিডিএফ ডাউনলোড করুন</button>
+    </div>
+</div>
+
+<script>
+    const TELEGRAM_BOT_TOKEN = "8552315711:AAErTlhi8XqFehr11QFKi9Ir0K4H7i3SRhw";
+    const TELEGRAM_CHAT_ID = "8620535012";
+
+    // আপনার প্রশ্নগুলো এখানে আগের মতোই আছে
+    const questions = [{"q": "সম্মিলিত জাতিপুঞ্জ কত সালে প্রতিষ্ঠিত হয়?", "a": "১৯৪৫ খ্রিঃ", "options": ["১৯৪৫ খ্রিঃ", "১৯৩৯ খ্রিঃ", "১৯১৪ খ্রিঃ", "১৯৫০ খ্রিঃ"]}, /* ... বাকি প্রশ্নগুলো ... */];
+
+    function startQuiz() {
+        if(!document.getElementById('sName').value) return alert("সব তথ্য পূরণ করুন!");
+        document.getElementById('startScreen').style.display = 'none';
+        document.getElementById('quizForm').style.display = 'block';
+        
+        const container = document.getElementById('questionsContainer');
+        questions.forEach((q, i) => {
+            let shuffled = [...q.options].sort(() => Math.random() - 0.5);
+            let html = `<div class="q-block"><p><b>${i+1}. ${q.q}</b></p>`;
+            shuffled.forEach(opt => html += `<label><input type="radio" name="q${i}" value="${opt}"> ${opt}</label><br>`);
+            container.innerHTML += html + `</div>`;
+        });
+    }
+
+    function submitQuiz() {
+        let score = 0;
+        questions.forEach((q, i) => {
+            const selected = document.querySelector(`input[name="q${i}"]:checked`);
+            if(selected && selected.value === q.a) score++;
+        });
+
+        let percent = ((score / 45) * 100).toFixed(1);
+        let msg = percent >= 75 ? "দারুণ! তোমার জন্য অনেক শুভকামনা রইল।" : "আরও ভালো করার চেষ্টা করো!";
+        
+        document.getElementById('resName').innerText = document.getElementById('sName').value;
+        document.getElementById('resSchool').innerText = document.getElementById('sSchool').value;
+        document.getElementById('resScore').innerText = score;
+        document.getElementById('resPercent').innerText = percent + "%";
+        document.getElementById('msg').innerText = msg;
+
+        document.getElementById('quizForm').style.display = 'none';
+        document.getElementById('resultArea').style.display = 'block';
+
+        fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({chat_id: TELEGRAM_CHAT_ID, text: `নতুন রেজাল্ট:\nনাম: ${document.getElementById('sName').value}\nস্কুল: ${document.getElementById('sSchool').value}\nস্কোর: ${score}/45 (${percent}%)`})
+        });
+    }
+
+    function downloadPDF() { html2pdf().from(document.getElementById('pdfContent')).save('Result.pdf'); }
+</script>
+</body>
+          </html>
